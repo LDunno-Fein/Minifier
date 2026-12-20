@@ -305,7 +305,7 @@
 
     <section class="toolbar" aria-label="Minifier controls">
       <button class="btn" id="openFileBtn" type="button"><span class="btn-icon">＋</span> Open Script</button>
-      <input id="fileInput" type="file" />
+      <input id="fileInput" type="file" accept=".txt,.lua,.luau,text/plain" />
       <button class="btn btn-primary" id="minifyBtn" type="button"><span class="btn-icon">⚡</span> Minify Script</button>
       <button class="btn" id="copyBtn" type="button" disabled><span class="btn-icon">▣</span> Copy Output</button>
       <button class="btn" id="downloadBtn" type="button" disabled><span class="btn-icon">↓</span> Download .TXT</button>
@@ -638,21 +638,43 @@
       setStatus("Input changed. Run the minifier to generate a fresh result.");
     });
 
-    document.getElementById("openFileBtn").addEventListener("click", () => fileInput.click());
-
-    fileInput.addEventListener("change", async () => {
-      const file = fileInput.files && fileInput.files[0];
+    async function loadScriptFile(file) {
       if (!file) return;
       try {
         sourceEl.value = await file.text();
-        currentFileName = file.name;
-        document.getElementById("inputFileName").textContent = file.name;
+        currentFileName = file.name || "luau_script.txt";
+        document.getElementById("inputFileName").textContent = currentFileName;
         updateInputInfo();
         resetResult();
-        setStatus("Loaded " + file.name + ". Ready to minify.");
+        setStatus("Loaded " + currentFileName + ". Ready to minify.");
       } catch (error) {
         setStatus("Could not read that file: " + error.message, "error");
       }
+    }
+
+    // Chrome 132+ on Android supports the native Files picker. Use it first
+    // instead of the Android media chooser (which can show Camera/Photos).
+    document.getElementById("openFileBtn").addEventListener("click", async () => {
+      if (typeof window.showOpenFilePicker === "function") {
+        try {
+          const [handle] = await window.showOpenFilePicker({ multiple: false });
+          const file = await handle.getFile();
+          await loadScriptFile(file);
+        } catch (error) {
+          // Closing the picker is normal and should not show an error.
+          if (error && error.name === "AbortError") return;
+          setStatus("Native file picker failed. Trying the compatibility picker.", "error");
+          fileInput.click();
+        }
+      } else {
+        // Older browsers use the standard file input as a fallback.
+        fileInput.click();
+      }
+    });
+
+    fileInput.addEventListener("change", async () => {
+      const file = fileInput.files && fileInput.files[0];
+      await loadScriptFile(file);
       fileInput.value = "";
     });
 
