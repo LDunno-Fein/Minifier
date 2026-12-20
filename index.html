@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#080d1b" />
+  <title>Arcane | Luau Minifier</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080d1b;
+      --panel: #10182b;
+      --panel-2: #0c1425;
+      --line: #263654;
+      --line-soft: rgba(125, 158, 213, .14);
+      --text: #edf3ff;
+      --muted: #8d9bb7;
+      --blue: #5a9cff;
+      --blue-bright: #83b6ff;
+      --purple: #9275ff;
+      --green: #52d6a0;
+      --red: #ff7185;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      --sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      font-family: var(--sans);
+      background:
+        radial-gradient(ellipse at 12% -12%, rgba(52, 111, 214, .23), transparent 38%),
+        radial-gradient(ellipse at 100% 15%, rgba(117, 75, 213, .15), transparent 34%),
+        var(--bg);
+    }
+
+    button, textarea { font: inherit; }
+
+    .shell {
+      width: min(1480px, 100%);
+      margin: 0 auto;
+      padding: 28px clamp(16px, 3vw, 42px) 24px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 3px 2px 25px;
+      border-bottom: 1px solid var(--line-soft);
+    }
+
+    .brand { display: flex; align-items: center; gap: 13px; min-width: 0; }
+
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      flex: 0 0 43px;
+      width: 43px;
+      height: 43px;
+      border: 1px solid rgba(126, 175, 255, .52);
+      border-radius: 13px;
+      color: white;
+      font-size: 19px;
+      font-weight: 900;
+      letter-spacing: -2px;
+      background: linear-gradient(145deg, #3979db, #6850c5 85%);
+      box-shadow: 0 0 25px rgba(72, 123, 226, .25), inset 0 1px 0 rgba(255,255,255,.2);
+    }
+
+    .brand-name { font-size: 15px; font-weight: 850; letter-spacing: .17em; }
+    .brand-sub { margin-top: 4px; color: var(--muted); font-size: 10px; letter-spacing: .19em; }
+
+    .top-tag {
+      padding: 8px 11px;
+      border: 1px solid rgba(105, 151, 226, .28);
+      border-radius: 999px;
+      color: #a9caff;
+      background: rgba(63, 105, 177, .10);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .13em;
+      white-space: nowrap;
+    }
+
+    .hero { padding: 32px 2px 24px; }
+    .eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--blue-bright);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .19em;
+      text-transform: uppercase;
+    }
+    .eyebrow::before { content: ""; width: 19px; height: 1px; background: var(--blue); }
+
+    h1 {
+      margin: 12px 0 8px;
+      font-size: clamp(30px, 5vw, 47px);
+      line-height: 1.04;
+      letter-spacing: -.055em;
+      font-weight: 850;
+    }
+    h1 span {
+      color: transparent;
+      background: linear-gradient(95deg, #75b4ff, #9a86ff 75%);
+      background-clip: text;
+      -webkit-background-clip: text;
+    }
+    .hero p { max-width: 680px; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.7; }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 9px;
+      margin: 2px 0 16px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 39px;
+      padding: 0 14px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      color: #dce8ff;
+      background: #141f35;
+      font-size: 11px;
+      font-weight: 750;
+      letter-spacing: .02em;
+      cursor: pointer;
+      transition: border-color .16s ease, background .16s ease, transform .16s ease, opacity .16s ease;
+    }
+    .btn:hover:not(:disabled) { border-color: #547dbd; background: #1a2a47; }
+    .btn:active:not(:disabled) { transform: translateY(1px); }
+    .btn:disabled { opacity: .38; cursor: not-allowed; }
+    .btn-primary {
+      border-color: #568fe6;
+      color: white;
+      background: linear-gradient(105deg, #286bc7, #6351bd);
+      box-shadow: 0 5px 19px rgba(49, 104, 203, .2);
+    }
+    .btn-primary:hover:not(:disabled) { border-color: #91bdff; background: linear-gradient(105deg, #347bde, #735fce); }
+    .btn-quiet { background: transparent; }
+    .btn-icon { font-size: 15px; line-height: 1; }
+    .toolbar-spacer { flex: 1; }
+    #fileInput { display: none; }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 14px;
+    }
+
+    .pane {
+      min-width: 0;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: linear-gradient(180deg, rgba(19, 30, 51, .96), rgba(12, 20, 37, .98));
+      box-shadow: 0 14px 38px rgba(0, 0, 0, .16);
+    }
+
+    .pane-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 49px;
+      padding: 0 15px;
+      border-bottom: 1px solid var(--line-soft);
+      background: rgba(255,255,255,.012);
+    }
+    .pane-title { display: flex; align-items: center; gap: 9px; font-size: 10px; font-weight: 850; letter-spacing: .14em; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 10px rgba(90,156,255,.65); }
+    .dot.output { background: var(--purple); box-shadow: 0 0 10px rgba(146,117,255,.65); }
+    .pane-meta { color: #72829f; font: 10px var(--mono); }
+
+    textarea {
+      display: block;
+      width: 100%;
+      height: clamp(340px, 51vh, 610px);
+      resize: vertical;
+      padding: 17px;
+      border: 0;
+      outline: none;
+      color: #cbd8ef;
+      background: transparent;
+      font: 12px/1.7 var(--mono);
+      tab-size: 4;
+      white-space: pre;
+      overflow: auto;
+    }
+    textarea::placeholder { color: #53627e; }
+    textarea:focus { box-shadow: inset 0 0 0 1px rgba(90,156,255,.20); }
+    #output { color: #b8d2ff; }
+
+    .pane-foot {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 14px;
+      border-top: 1px solid var(--line-soft);
+      color: #71819e;
+      font: 10px var(--mono);
+    }
+
+    .status-line {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-height: 46px;
+      margin-top: 14px;
+      padding: 0 14px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      color: #aab8d1;
+      background: rgba(14, 23, 41, .78);
+      font-size: 11px;
+    }
+    .status-indicator { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: #70819e; }
+    .status-line.success { border-color: rgba(82, 214, 160, .3); }
+    .status-line.success .status-indicator { background: var(--green); box-shadow: 0 0 10px rgba(82,214,160,.5); }
+    .status-line.error { border-color: rgba(255, 113, 133, .35); }
+    .status-line.error .status-indicator { background: var(--red); }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .stat {
+      min-width: 0;
+      padding: 13px 14px;
+      border: 1px solid var(--line-soft);
+      border-radius: 10px;
+      background: rgba(15, 24, 43, .72);
+    }
+    .stat-label { color: #8191ae; font-size: 9px; font-weight: 800; letter-spacing: .13em; }
+    .stat-value { overflow: hidden; margin-top: 8px; color: #e5eeff; font: 700 17px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+    .stat-value.good { color: var(--green); }
+
+    .bottom-note {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 19px;
+      color: #64738f;
+      font-size: 10px;
+      line-height: 1.6;
+    }
+    .bottom-note strong { color: #91a4c4; font-weight: 700; }
+
+    @media (max-width: 850px) {
+      .workspace { grid-template-columns: 1fr; }
+      textarea { height: 330px; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 500px) {
+      .shell { padding: 17px 12px 20px; }
+      .topbar { padding-bottom: 17px; }
+      .brand-mark { width: 38px; height: 38px; flex-basis: 38px; }
+      .top-tag { font-size: 8px; padding: 7px 8px; }
+      .hero { padding: 25px 2px 19px; }
+      .toolbar { gap: 7px; }
+      .btn { min-height: 38px; padding: 0 10px; font-size: 10px; }
+      .toolbar-spacer { display: none; }
+      .pane-head { min-height: 44px; padding: 0 11px; }
+      textarea { height: 290px; padding: 13px; font-size: 11px; }
+      .pane-foot { padding: 8px 11px; }
+      .stat { padding: 11px; }
+      .stat-value { font-size: 15px; }
+      .bottom-note { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">A</div>
+        <div>
+          <div class="brand-name">ARCANE</div>
+          <div class="brand-sub">DEVELOPER TOOLKIT</div>
+        </div>
+      </div>
+      <div class="top-tag">LOCAL PROCESSING · NO UPLOADS</div>
+    </header>
+
+    <section class="hero">
+      <div class="eyebrow">SCRIPT UTILITIES / 01</div>
+      <h1>LUAU <span>MINIFIER</span></h1>
+      <p>Strip comments and unnecessary whitespace from Luau scripts while preserving the original token stream. Variables are never renamed.</p>
+    </section>
+
+    <section class="toolbar" aria-label="Minifier controls">
+      <button class="btn" id="openFileBtn" type="button"><span class="btn-icon">＋</span> Open Script</button>
+      <input id="fileInput" type="file" />
+      <button class="btn btn-primary" id="minifyBtn" type="button"><span class="btn-icon">⚡</span> Minify Script</button>
+      <button class="btn" id="copyBtn" type="button" disabled><span class="btn-icon">▣</span> Copy Output</button>
+      <button class="btn" id="downloadBtn" type="button" disabled><span class="btn-icon">↓</span> Download .TXT</button>
+      <span class="toolbar-spacer"></span>
+      <button class="btn btn-quiet" id="clearBtn" type="button">Clear</button>
+    </section>
+
+    <section class="workspace">
+      <article class="pane">
+        <div class="pane-head">
+          <div class="pane-title"><span class="dot"></span> INPUT SCRIPT</div>
+          <div class="pane-meta" id="inputFileName">NO FILE SELECTED</div>
+        </div>
+        <textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="Paste your Luau script here, or open a .txt, .lua, or .luau file..."></textarea>
+        <div class="pane-foot"><span>EDITOR</span><span id="inputInfo">0 chars · 0 bytes</span></div>
+      </article>
+
+      <article class="pane">
+        <div class="pane-head">
+          <div class="pane-title"><span class="dot output"></span> MINIFIED OUTPUT</div>
+          <div class="pane-meta">READ ONLY</div>
+        </div>
+        <textarea id="output" spellcheck="false" readonly placeholder="Your minified script will appear here..."></textarea>
+        <div class="pane-foot"><span>OUTPUT</span><span id="outputInfo">Awaiting result</span></div>
+      </article>
+    </section>
+
+    <div class="status-line" id="statusLine" role="status" aria-live="polite">
+      <span class="status-indicator"></span>
+      <span id="statusText">Ready. Paste a script or open a .txt, .lua, or .luau file to get started.</span>
+    </div>
+
+    <section class="stats" aria-label="Minification statistics">
+      <div class="stat"><div class="stat-label">ORIGINAL SIZE</div><div class="stat-value" id="originalSize">—</div></div>
+      <div class="stat"><div class="stat-label">MINIFIED SIZE</div><div class="stat-value" id="minifiedSize">—</div></div>
+      <div class="stat"><div class="stat-label">SIZE REDUCTION</div><div class="stat-value" id="reduction">—</div></div>
+      <div class="stat"><div class="stat-label">TOKEN CHECK</div><div class="stat-value" id="tokenCheck">—</div></div>
+    </section>
+
+    <footer class="bottom-note">
+      <span><strong>SAFE MODE:</strong> Output is re-tokenized and compared before it can be downloaded.</span>
+      <span>Runs entirely in your browser · No server required</span>
+    </footer>
+  </main>
+
+  <script>
+    "use strict";
+
+    // -----------------------------------------------------------------------
+    // Luau lexer (ported from the Python version)
+    // -----------------------------------------------------------------------
+
+    const WORD = /[A-Za-z_][A-Za-z0-9_]*/y;
+    const NUM = /(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|(?:\d[\d_]*(?:\.(?!\.)[\d_]*)?|\.\d[\d_]*)(?:[eE][+-]?\d+)?)/y;
+    const OPS = [
+      "...", "..=", "//=", "==", "~=", "<=", ">=", "..", "//", "->", "::",
+      "+=", "-=", "*=", "/=", "%=", "^="
+    ];
+    const WHITESPACE = " \t\r\n\f\v";
+
+    function longLevel(src, i) {
+      if (i >= src.length || src[i] !== "[") return null;
+      let j = i + 1;
+      while (j < src.length && src[j] === "=") j++;
+      return j < src.length && src[j] === "[" ? j - i - 1 : null;
+    }
+
+    function longEnd(src, i, level) {
+      const close = "]" + "=".repeat(level) + "]";
+      const idx = src.indexOf(close, i + level + 2);
+      return idx === -1 ? src.length : idx + close.length;
+    }
+
+    function scanQuoted(src, i, quote) {
+      const n = src.length;
+      let j = i + 1;
+      while (j < n) {
+        const ch = src[j];
+        if (ch === "\\") {
+          if (src.startsWith("\r\n", j + 1)) j += 3;
+          else j += 2;
+        } else if (ch === quote) {
+          return j + 1;
+        } else if (ch === "\n") {
+          return j;
+        } else {
+          j++;
+        }
+      }
+      return n;
+    }
+
+    function scanBraces(src, i) {
+      const n = src.length;
+      let j = i;
+      let depth = 0;
+      while (j < n) {
+        const ch = src[j];
+        if (ch === "{") {
+          depth++;
+          j++;
+        } else if (ch === "}") {
+          depth--;
+          j++;
+          if (depth === 0) return j;
+        } else if (ch === "\"" || ch === "'") {
+          j = scanQuoted(src, j, ch);
+        } else if (ch === "`") {
+          j = scanInterp(src, j);
+        } else {
+          j++;
+        }
+      }
+      return n;
+    }
+
+    function scanInterp(src, i) {
+      const n = src.length;
+      let j = i + 1;
+      while (j < n) {
+        const ch = src[j];
+        if (ch === "\\") {
+          j += 2;
+        } else if (ch === "`") {
+          return j + 1;
+        } else if (ch === "{") {
+          j = scanBraces(src, j);
+        } else {
+          j++;
+        }
+      }
+      return n;
+    }
+
+    function lex(src) {
+      const toks = [];
+      let i = 0;
+      const n = src.length;
+
+      while (i < n) {
+        const c = src[i];
+
+        if (WHITESPACE.includes(c)) {
+          i++;
+          continue;
+        }
+
+        if (src.startsWith("--", i)) {
+          const lvl = longLevel(src, i + 2);
+          let end;
+          if (lvl !== null) {
+            end = longEnd(src, i + 2, lvl);
+          } else {
+            end = src.indexOf("\n", i);
+            if (end === -1) end = n;
+          }
+          toks.push(["comment", src.slice(i, end)]);
+          i = end;
+          continue;
+        }
+
+        if (c === "[") {
+          const lvl = longLevel(src, i);
+          if (lvl !== null) {
+            const end = longEnd(src, i, lvl);
+            toks.push(["long", src.slice(i, end)]);
+            i = end;
+            continue;
+          }
+        }
+
+        if (c === "\"" || c === "'") {
+          const end = scanQuoted(src, i, c);
+          toks.push(["str", src.slice(i, end)]);
+          i = end;
+          continue;
+        }
+
+        if (c === "`") {
+          const end = scanInterp(src, i);
+          toks.push(["interp", src.slice(i, end)]);
+          i = end;
+          continue;
+        }
+
+        WORD.lastIndex = i;
+        let match = WORD.exec(src);
+        if (match) {
+          toks.push(["word", match[0]]);
+          i = match.index + match[0].length;
+          continue;
+        }
+
+        NUM.lastIndex = i;
+        match = NUM.exec(src);
+        if (match) {
+          toks.push(["num", match[0]]);
+          i = match.index + match[0].length;
+          continue;
+        }
+
+        let found = false;
+        for (const op of OPS) {
+          if (src.startsWith(op, i)) {
+            toks.push(["op", op]);
+            i += op.length;
+            found = true;
+            break;
+          }
+        }
+        if (!found) {
+          toks.push(["op", c]);
+          i++;
+        }
+      }
+      return toks;
+    }
+
+    // -----------------------------------------------------------------------
+    // Minifier + token-stream safety check
+    // -----------------------------------------------------------------------
+
+    function needsSpace(prev, cur) {
+      const [pk, pt] = prev;
+      const [ck, ct] = cur;
+
+      if (["str", "long", "interp"].includes(pk)) return false;
+      if (ck === "str") return false;
+      if (ck === "interp") return ["word", "num"].includes(pk);
+      if (pk === "num" && (/[A-Za-z0-9]/.test(ct[0]) || ct[0] === "_" || ct[0] === ".")) {
+        return true;
+      }
+
+      let probe = ct;
+      if (ck === "long") {
+        const match = ct.match(/^\[(=*)\[/);
+        const eq = match ? match[1] : "";
+        probe = "[" + eq + "[]" + eq + "]";
+      }
+
+      const combined = lex(pt + probe).map(token => token[1]);
+      return combined.length !== 2 || combined[0] !== pt || combined[1] !== probe;
+    }
+
+    function minify(src) {
+      src = src.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+      const header = [];
+      const out = [];
+      let prev = null;
+      let seenCode = false;
+
+      for (const [kind, text] of lex(src)) {
+        if (kind === "comment") {
+          // Keep directives such as --!strict and --!native before the code.
+          if (!seenCode && text.startsWith("--!")) header.push(text.trimEnd());
+          continue;
+        }
+
+        seenCode = true;
+        const cur = [kind, text];
+        if (prev !== null && needsSpace(prev, cur)) out.push(" ");
+        out.push(text);
+        prev = cur;
+      }
+
+      const body = out.join("");
+      return header.length ? header.join("\n") + "\n" + body : body;
+    }
+
+    function tokenTexts(src) {
+      return lex(src).filter(token => token[0] !== "comment").map(token => token[1]);
+    }
+
+    function sameTokens(a, b) {
+      if (a.length !== b.length) return false;
+      for (let i = 0; i < a.length; i++) {
+        if (a[i] !== b[i]) return false;
+      }
+      return true;
+    }
+
+    // -----------------------------------------------------------------------
+    // GUI
+    // -----------------------------------------------------------------------
+
+    const sourceEl = document.getElementById("source");
+    const outputEl = document.getElementById("output");
+    const fileInput = document.getElementById("fileInput");
+    const statusLine = document.getElementById("statusLine");
+    const statusText = document.getElementById("statusText");
+
+    let currentFileName = "luau_script.txt";
+
+    function byteLength(text) {
+      return new TextEncoder().encode(text).length;
+    }
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return bytes.toLocaleString() + " B";
+      return (bytes / 1024).toFixed(2) + " KB";
+    }
+
+    function setStatus(message, type = "") {
+      statusLine.classList.remove("success", "error");
+      if (type) statusLine.classList.add(type);
+      statusText.textContent = message;
+    }
+
+    function updateInputInfo() {
+      const value = sourceEl.value;
+      document.getElementById("inputInfo").textContent =
+        value.length.toLocaleString() + " chars · " + formatBytes(byteLength(value));
+    }
+
+    function resetResult() {
+      outputEl.value = "";
+      document.getElementById("outputInfo").textContent = "Awaiting result";
+      document.getElementById("originalSize").textContent = "—";
+      document.getElementById("minifiedSize").textContent = "—";
+      document.getElementById("reduction").textContent = "—";
+      document.getElementById("tokenCheck").textContent = "—";
+      document.getElementById("tokenCheck").classList.remove("good");
+      document.getElementById("copyBtn").disabled = true;
+      document.getElementById("downloadBtn").disabled = true;
+    }
+
+    sourceEl.addEventListener("input", () => {
+      updateInputInfo();
+      resetResult();
+      setStatus("Input changed. Run the minifier to generate a fresh result.");
+    });
+
+    document.getElementById("openFileBtn").addEventListener("click", () => fileInput.click());
+
+    fileInput.addEventListener("change", async () => {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+      try {
+        sourceEl.value = await file.text();
+        currentFileName = file.name;
+        document.getElementById("inputFileName").textContent = file.name;
+        updateInputInfo();
+        resetResult();
+        setStatus("Loaded " + file.name + ". Ready to minify.");
+      } catch (error) {
+        setStatus("Could not read that file: " + error.message, "error");
+      }
+      fileInput.value = "";
+    });
+
+    document.getElementById("minifyBtn").addEventListener("click", () => {
+      const src = sourceEl.value;
+      if (!src.trim()) {
+        setStatus("Paste a Luau script or open a script file first.", "error");
+        sourceEl.focus();
+        return;
+      }
+
+      try {
+        const result = minify(src);
+        const originalTokens = tokenTexts(src);
+        const resultTokens = tokenTexts(result);
+
+        if (!sameTokens(originalTokens, resultTokens)) {
+          resetResult();
+          document.getElementById("tokenCheck").textContent = "FAILED";
+          setStatus("Safety check failed: token stream changed. Output was blocked.", "error");
+          return;
+        }
+
+        outputEl.value = result;
+        const before = byteLength(src);
+        const after = byteLength(result);
+        const saved = before === 0 ? 0 : (100 - (after * 100 / before));
+
+        document.getElementById("outputInfo").textContent =
+          result.length.toLocaleString() + " chars · " + formatBytes(after);
+        document.getElementById("originalSize").textContent = formatBytes(before);
+        document.getElementById("minifiedSize").textContent = formatBytes(after);
+        document.getElementById("reduction").textContent = saved.toFixed(1) + "%";
+        document.getElementById("tokenCheck").textContent = "PASSED";
+        document.getElementById("tokenCheck").classList.add("good");
+        document.getElementById("copyBtn").disabled = result.length === 0;
+        document.getElementById("downloadBtn").disabled = false;
+
+        setStatus("Minification complete. Token stream matches the original (comments excluded).", "success");
+      } catch (error) {
+        resetResult();
+        setStatus("Minification failed: " + error.message, "error");
+      }
+    });
+
+    document.getElementById("copyBtn").addEventListener("click", async () => {
+      if (!outputEl.value) return;
+      try {
+        await navigator.clipboard.writeText(outputEl.value);
+        setStatus("Minified output copied to clipboard.", "success");
+      } catch (error) {
+        outputEl.focus();
+        outputEl.select();
+        const copied = document.execCommand("copy");
+        setStatus(copied ? "Minified output copied to clipboard." : "Clipboard access was blocked. Select the output and copy it manually.", copied ? "success" : "error");
+      }
+    });
+
+    document.getElementById("downloadBtn").addEventListener("click", async () => {
+      if (document.getElementById("downloadBtn").disabled || !outputEl.value) return;
+      const dot = currentFileName.lastIndexOf(".");
+      const base = dot > 0 ? currentFileName.slice(0, dot) : currentFileName;
+      const outputName = base + "_min.txt";
+      const blob = new Blob([outputEl.value], { type: "text/plain;charset=utf-8" });
+
+      // Some Android in-app WebViews (including editor previews) do not handle
+      // anchor downloads. Prefer the native share sheet when it can share files.
+      try {
+        const file = new File([blob], outputName, { type: "text/plain" });
+        if (navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: outputName });
+          setStatus("Shared " + outputName + ". Choose a save location in the Android share sheet.", "success");
+          return;
+        }
+      } catch (error) {
+        if (error && error.name === "AbortError") {
+          setStatus("Save cancelled.");
+          return;
+        }
+        // Fall through to the regular browser download.
+      }
+
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = outputName;
+      link.rel = "noopener";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      setStatus("Download requested: " + outputName + ". If QuickEdit blocks it, use Copy Output or open this page in Chrome to save the file.", "success");
+    });
+
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      sourceEl.value = "";
+      outputEl.value = "";
+      currentFileName = "luau_script.txt";
+      document.getElementById("inputFileName").textContent = "NO FILE SELECTED";
+      updateInputInfo();
+      resetResult();
+      setStatus("Cleared. Paste a script or open a .txt file to get started.");
+    });
+
+    updateInputInfo();
+  </script>
+</body>
+</html>
